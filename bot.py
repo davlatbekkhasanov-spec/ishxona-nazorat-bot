@@ -661,6 +661,9 @@ async def main():
         log.exception("ishxona hub backfill xato")
     setup_scheduler()
     await set_commands()
+    from telegram_polling_guard import ensure_polling_mode
+
+    await ensure_polling_mode(bot)
     log.info("Bot started.")
     await dp.start_polling(bot)
 
