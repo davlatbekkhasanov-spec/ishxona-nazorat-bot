@@ -277,14 +277,13 @@ def fmt_user_name(m: Message) -> str:
 
 def admin_card(row) -> str:
     # GROUP message format
-    # Сўзларни сен айтганингдек:
     return (
-        "📌 <b>Янги шикоят</b>\n"
+        "📌 <b>Новая жалоба</b>\n"
         f"ID: <b>{row['id']}</b>\n"
-        f"Ходим: <b>{row['employee']}</b>\n"
-        f"Кимдан: <b>{row['from_user_name']}</b> | <code>{row['from_user_id']}</code>\n"
-        f"Вақт: <b>{datetime.fromisoformat(row['created_at']).astimezone(TZ).strftime('%d.%m.%Y %H:%M')}</b>\n\n"
-        f"<b>Шикоят мазмуни:</b>\n{escape_html(row['text'])}"
+        f"Сотрудник: <b>{row['employee']}</b>\n"
+        f"От кого: <b>{row['from_user_name']}</b> | <code>{row['from_user_id']}</code>\n"
+        f"Время: <b>{datetime.fromisoformat(row['created_at']).astimezone(TZ).strftime('%d.%m.%Y %H:%M')}</b>\n\n"
+        f"<b>Текст жалобы:</b>\n{escape_html(row['text'])}"
     )
 
 def escape_html(s: str) -> str:
@@ -299,8 +298,8 @@ def kb_employee_select():
 
 def kb_admin_actions(cid: int):
     kb = InlineKeyboardBuilder()
-    kb.button(text="✅ Бартараф этилди", callback_data=f"done:{cid}")
-    kb.button(text="❌ Рад этилди", callback_data=f"reject:{cid}")
+    kb.button(text="✅ Устранено", callback_data=f"done:{cid}")
+    kb.button(text="❌ Отклонено", callback_data=f"reject:{cid}")
     kb.adjust(2)
     return kb.as_markup()
 
@@ -314,10 +313,10 @@ def kb_admin_panel_employees():
 def kb_panel_pager(emp_index: int, page: int, total_pages: int):
     kb = InlineKeyboardBuilder()
     if page > 0:
-        kb.button(text="⬅️ Олдинги", callback_data=f"panel_emp:{emp_index}:{page-1}")
+        kb.button(text="⬅️ Назад", callback_data=f"panel_emp:{emp_index}:{page-1}")
     if page < total_pages - 1:
-        kb.button(text="Кейинги ➡️", callback_data=f"panel_emp:{emp_index}:{page+1}")
-    kb.button(text="🔙 Орқага", callback_data="panel_back")
+        kb.button(text="Далее ➡️", callback_data=f"panel_emp:{emp_index}:{page+1}")
+    kb.button(text="🔙 Назад", callback_data="panel_back")
     kb.adjust(2, 1)
     return kb.as_markup()
 
@@ -346,22 +345,22 @@ dp.include_router(rt)
 async def cmd_start(m: Message):
     # меню командаларини Telegram’га тўғри ўтказиш учун
     text = (
-        "Ассалому алайкум! 👋\n\n"
-        "Бу <b>Ishxona Nazorat Bot</b>.\n"
-        "Шикоят қолдириш учун аввал ходимни танланг, кейин матн ёзинг.\n\n"
-        "📌 Командалар:\n"
-        "• /panel — админ панель\n"
+        "Здравствуйте! 👋\n\n"
+        "Это бот <b>контроля офиса</b>.\n"
+        "Чтобы оставить жалобу, сначала выберите сотрудника, затем напишите текст.\n\n"
+        "📌 Команды:\n"
+        "• /panel — панель администратора\n"
         "• /stats — статистика\n"
-        "• /reset CODE — тозалаш (фақат админ)\n\n"
-        "Энг аввало ходимни танлаймиз 👇"
+        "• /reset CODE — очистка (только админ)\n\n"
+        "Сначала выберите сотрудника 👇"
     )
     await m.answer(text, reply_markup=kb_employee_select())
 
 @rt.message(Command("panel"))
 async def cmd_panel(m: Message):
     if not is_admin(m.from_user.id):
-        return await m.answer("Бу бўлим фақат раҳбарият учун.")
-    await m.answer("📌 <b>Админ панель</b>\nҚайси ходим бўйича шикоятларни кўрамиз?", reply_markup=kb_admin_panel_employees())
+        return await m.answer("Этот раздел только для руководства.")
+    await m.answer("📌 <b>Панель администратора</b>\nПо какому сотруднику смотрим жалобы?", reply_markup=kb_admin_panel_employees())
 
 @rt.message(Command("admin"))
 async def cmd_admin_alias(m: Message):
@@ -371,29 +370,29 @@ async def cmd_admin_alias(m: Message):
 @rt.message(Command("stats"))
 async def cmd_stats(m: Message):
     if not is_admin(m.from_user.id):
-        return await m.answer("Бу бўлим фақат раҳбарият учун.")
+        return await m.answer("Этот раздел только для руководства.")
     total, new, done, rej = stats()
     await m.answer(
         "📊 <b>Статистика</b>\n"
-        f"Жами: <b>{total}</b>\n"
-        f"Янги: <b>{new}</b>\n"
-        f"Бартараф этилди: <b>{done}</b>\n"
-        f"Рад этилди: <b>{rej}</b>\n"
-        f"\nТест режим: <b>{'ON' if TEST_MODE else 'OFF'}</b>"
+        f"Всего: <b>{total}</b>\n"
+        f"Новые: <b>{new}</b>\n"
+        f"Устранено: <b>{done}</b>\n"
+        f"Отклонено: <b>{rej}</b>\n"
+        f"\nТестовый режим: <b>{'ON' if TEST_MODE else 'OFF'}</b>"
     )
 
 @rt.message(Command("reset"))
 async def cmd_reset(m: Message):
     if not is_admin(m.from_user.id):
-        return await m.answer("Бу бўлим фақат раҳбарият учун.")
+        return await m.answer("Этот раздел только для руководства.")
     parts = (m.text or "").split(maxsplit=1)
     if len(parts) < 2:
         return await m.answer("Формат: <code>/reset BRON-CODE</code>")
     code = parts[1].strip()
     if code != RESET_CODE:
-        return await m.answer("❌ Код нотўғри. (Reset рад этилди)")
+        return await m.answer("❌ Неверный код. (Сброс отклонён)")
     reset_all()
-    await m.answer("✅ База тозаланди. Энди ҳаммаси 0 дан бошланади.")
+    await m.answer("✅ База очищена. Всё начинается с нуля.")
 
 
 # ===================== Callbacks: employee choose =====================
@@ -403,9 +402,9 @@ async def cb_emp(c: CallbackQuery):
     employee = EMPLOYEES[idx]
     DRAFTS[c.from_user.id] = Draft(employee=employee)
     await c.message.answer(
-        f"✅ Танланди: <b>{employee}</b>\n\n"
-        "Энди шикоят матнини ёзинг.\n"
-        "Масалан: <i>\"0015-ракамли перемещения (11-позиция хато уткизилган!)\"</i>"
+        f"✅ Выбрано: <b>{employee}</b>\n\n"
+        "Теперь напишите текст жалобы.\n"
+        "Например: <i>\"Перемещение №0015 (11-я позиция проведена с ошибкой!)\"</i>"
     )
     await c.answer()
 
@@ -416,11 +415,11 @@ async def any_text(m: Message):
         return
     d = DRAFTS.get(m.from_user.id)
     if not d:
-        return await m.answer("Ходимни танланг 👇", reply_markup=kb_employee_select())
+        return await m.answer("Выберите сотрудника 👇", reply_markup=kb_employee_select())
 
     text = (m.text or "").strip()
     if len(text) < 3:
-        return await m.answer("Матн жуда қисқа. Илтимос, аниқроқ ёзинг.")
+        return await m.answer("Текст слишком короткий. Пожалуйста, напишите подробнее.")
 
     from_name = fmt_user_name(m)
     cid = add_complaint(d.employee, m.from_user.id, from_name, text)
@@ -435,16 +434,16 @@ async def any_text(m: Message):
 
     await sync_employee_hub(d.employee)
 
-    await m.answer("✅ Қабул қилинди. Раҳбарият кўриб чиқади.")
+    await m.answer("✅ Принято. Руководство рассмотрит.")
     DRAFTS.pop(m.from_user.id, None)
 
 # ===================== Admin actions: DONE / REJECT =====================
 async def notify_user_reject(user_id: int):
     # Психологик юмшоқ, қисқа
     text = (
-        "✅ Мурожаатингиз кўриб чиқилди.\n"
-        "Ҳозирча бу масала бўйича қўшимча далил/аниқлик керак бўлди, шу сабаб рад этилди.\n"
-        "Истасангиз, фактлар/расм/скрин билан қайта юборинг — албатта кўриб чиқилади."
+        "✅ Ваше обращение рассмотрено.\n"
+        "Пока по этому вопросу нужны дополнительные факты, поэтому оно отклонено.\n"
+        "При желании отправьте повторно с фактами/фото/скрином — обязательно рассмотрим."
     )
     try:
         await bot.send_message(user_id, text)
@@ -454,21 +453,21 @@ async def notify_user_reject(user_id: int):
 @rt.callback_query(F.data.startswith("done:"))
 async def cb_done(c: CallbackQuery):
     if not is_admin(c.from_user.id):
-        return await c.answer("Рухсат йўқ", show_alert=True)
+        return await c.answer("Нет доступа", show_alert=True)
     cid = int(c.data.split(":")[1])
     row = get_complaint(cid)
     if not row:
-        return await c.answer("Топилмади", show_alert=True)
+        return await c.answer("Не найдено", show_alert=True)
 
     if row["status"] != "NEW":
-        return await c.answer("Аллақачон қарор қилинган", show_alert=True)
+        return await c.answer("Решение уже принято", show_alert=True)
 
     update_status(cid, "DONE", c.from_user.id, "")
     row2 = get_complaint(cid)
 
     # group message edit
     try:
-        await c.message.edit_text(admin_card(row2) + "\n\n✅ <b>Бартараф этилди</b>")
+        await c.message.edit_text(admin_card(row2) + "\n\n✅ <b>Устранено</b>")
     except Exception:
         pass
 
@@ -478,21 +477,21 @@ async def cb_done(c: CallbackQuery):
 @rt.callback_query(F.data.startswith("reject:"))
 async def cb_reject(c: CallbackQuery):
     if not is_admin(c.from_user.id):
-        return await c.answer("Рухсат йўқ", show_alert=True)
+        return await c.answer("Нет доступа", show_alert=True)
     cid = int(c.data.split(":")[1])
     row = get_complaint(cid)
     if not row:
-        return await c.answer("Топилмади", show_alert=True)
+        return await c.answer("Не найдено", show_alert=True)
 
     if row["status"] != "NEW":
-        return await c.answer("Аллақачон қарор қилинган", show_alert=True)
+        return await c.answer("Решение уже принято", show_alert=True)
 
     update_status(cid, "REJECT", c.from_user.id, "")
     row2 = get_complaint(cid)
 
     # group message edit
     try:
-        await c.message.edit_text(admin_card(row2) + "\n\n❌ <b>Рад этилди</b>")
+        await c.message.edit_text(admin_card(row2) + "\n\n❌ <b>Отклонено</b>")
     except Exception:
         pass
 
@@ -506,14 +505,14 @@ async def cb_reject(c: CallbackQuery):
 @rt.callback_query(F.data == "panel_back")
 async def cb_panel_back(c: CallbackQuery):
     if not is_admin(c.from_user.id):
-        return await c.answer("Рухсат йўқ", show_alert=True)
-    await c.message.edit_text("📌 <b>Админ панель</b>\nҚайси ходим бўйича шикоятларни кўрамиз?", reply_markup=kb_admin_panel_employees())
+        return await c.answer("Нет доступа", show_alert=True)
+    await c.message.edit_text("📌 <b>Панель администратора</b>\nПо какому сотруднику смотрим жалобы?", reply_markup=kb_admin_panel_employees())
     await c.answer()
 
 @rt.callback_query(F.data.startswith("panel_emp:"))
 async def cb_panel_emp(c: CallbackQuery):
     if not is_admin(c.from_user.id):
-        return await c.answer("Рухсат йўқ", show_alert=True)
+        return await c.answer("Нет доступа", show_alert=True)
 
     _, idx_s, page_s = c.data.split(":")
     emp_index = int(idx_s)
@@ -526,9 +525,9 @@ async def cb_panel_emp(c: CallbackQuery):
     page = max(0, min(page, total_pages - 1))
     rows = list_by_employee(employee, status=None, limit=per_page, offset=page * per_page)
 
-    lines = [f"📂 <b>{employee}</b>\nЖами шикоят: <b>{total}</b>\nСаҳифа: <b>{page+1}/{total_pages}</b>\n"]
+    lines = [f"📂 <b>{employee}</b>\nВсего жалоб: <b>{total}</b>\nСтраница: <b>{page+1}/{total_pages}</b>\n"]
     if not rows:
-        lines.append("Ҳали шикоят йўқ.")
+        lines.append("Пока жалоб нет.")
     else:
         for r in rows:
             status = r["status"]
@@ -540,8 +539,8 @@ async def cb_panel_emp(c: CallbackQuery):
                 preview = preview[:80] + "…"
             lines.append(
                 f"\n<b>ID {r['id']}</b> | {st} | <i>{created}</i>\n"
-                f"Кимдан: <code>{r['from_user_id']}</code>\n"
-                f"Мазмун: {escape_html(preview)}"
+                f"От кого: <code>{r['from_user_id']}</code>\n"
+                f"Содержание: {escape_html(preview)}"
             )
 
     await c.message.edit_text(
@@ -574,12 +573,12 @@ def setup_scheduler():
 async def set_commands():
     from aiogram.types import BotCommand
     cmds = [
-        BotCommand(command="start", description="Ботни ишга тушириш / ходим танлаш"),
-        BotCommand(command="panel", description="Админ панель (ходимлар бўйича)"),
+        BotCommand(command="start", description="Запустить бота / выбрать сотрудника"),
+        BotCommand(command="panel", description="Панель администратора (по сотрудникам)"),
         BotCommand(command="stats", description="Статистика"),
-        BotCommand(command="reset", description="Тозалаш (фақат админ)"),
-        BotCommand(command="whoami", description="ID ва admin текшириш"),
-        BotCommand(command="factory_reset", description="Тўлиқ reset + restart (фақат админ)"),
+        BotCommand(command="reset", description="Очистка (только админ)"),
+        BotCommand(command="whoami", description="ID и проверка admin"),
+        BotCommand(command="factory_reset", description="Полный reset + restart (только админ)"),
     ]
     try:
         await bot.set_my_commands(cmds)
@@ -593,9 +592,9 @@ async def cmd_whoami(m: Message):
     if not m.from_user:
         return
     await m.answer(
-        "🪪 <b>Sizning ma'lumotlaringiz</b>\n"
+        "🪪 <b>Ваши данные</b>\n"
         f"ID: <code>{m.from_user.id}</code>\n"
-        f"Ism: <b>{escape_html(m.from_user.full_name or 'Unknown')}</b>\n"
+        f"Имя: <b>{escape_html(m.from_user.full_name or 'Unknown')}</b>\n"
         f"Admin: <b>{'YES' if is_admin(m.from_user.id) else 'NO'}</b>\n"
         f"ADMIN_IDS: <code>{', '.join(str(x) for x in sorted(ADMIN_IDS))}</code>"
     )
@@ -631,17 +630,17 @@ async def cmd_factory_reset(m: Message):
     code = parts[1].strip()
 
     if not FACTORY_RESET_CODE:
-        return await m.answer("❗ Railway Variables'да <b>FACTORY_RESET_CODE</b> қўйилмаган.")
+        return await m.answer("❗ В Railway Variables не задан <b>FACTORY_RESET_CODE</b>.")
 
     if code != FACTORY_RESET_CODE:
-        return await m.answer("❌ Код нотўғри.")
+        return await m.answer("❌ Неверный код.")
 
     removed = _safe_remove_db_files(DB_PATH)
 
     await m.answer(
-        "✅ <b>Factory Reset</b> бажарилди.\n"
-        f"🗑 Ўчирилди: <b>{removed}</b> та DB файл.\n"
-        "♻️ Бот қайта ишга тушяпти..."
+        "✅ <b>Factory Reset</b> выполнен.\n"
+        f"🗑 Удалено: <b>{removed}</b> файл(ов) БД.\n"
+        "♻️ Бот перезапускается..."
     )
 
     await asyncio.sleep(0.6)
