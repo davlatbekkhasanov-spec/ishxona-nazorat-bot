@@ -17,7 +17,9 @@ CANONICAL_PULAT = "Rajabboev Pulat"
 
 SHUXRAT_TG_ID = 2053863653
 CANONICAL_SHUXRAT = "Shodiboev Shuxrat"
-YUNUS_LEGACY_TG_ID = 6991673998
+YUNUS_TG_ID = 6991673998
+CANONICAL_YUNUS = "Sagdullaev Yunus"
+YUNUS_LEGACY_TG_ID = YUNUS_TG_ID
 
 SHOXIJAXON_TG_ID = 8922128075
 CANONICAL_SHOXIJAXON = "Ibodullaev Shoxijaxon"
@@ -53,7 +55,6 @@ LEGACY_TG_ID_MAP: dict[int, int] = {
     5603088321: DAVRBEK_TG_ID,
     6931958983: DAVRBEK_TG_ID,
     6001619806: DAURBEK_TG_ID,
-    6991673998: SHUXRAT_TG_ID,
 }
 
 
@@ -188,6 +189,7 @@ TG_EMPLOYEE: dict[int, str] = {
     OXUNJON_TG_ID: "Ravshanov Oxunjon",
     DILNOZA_TG_ID: CANONICAL_DILNOZA,
     DAVRBEK_TG_ID: CANONICAL_DAVRBEK,
+    YUNUS_TG_ID: CANONICAL_YUNUS,
     SHUXRAT_TG_ID: CANONICAL_SHUXRAT,
     5465963344: "Shernazarov Tolib",
     DAURBEK_TG_ID: CANONICAL_DAURBEK,
@@ -225,10 +227,12 @@ EMPLOYEE_NAME_ALIASES: dict[str, int] = {
     "Тохиров Муслимбек": 5732350707,
     "Shernazarov Tolib": 5465963344,
     "Толиб Шерназаров": 5465963344,
+    CANONICAL_YUNUS: YUNUS_TG_ID,
+    "Sagdullaev Yunus": YUNUS_TG_ID,
+    "Sagdullaev": YUNUS_TG_ID,
+    "Сагдуллаев Юнус": YUNUS_TG_ID,
     CANONICAL_SHUXRAT: SHUXRAT_TG_ID,
     "Shodiboev Shuxrat": SHUXRAT_TG_ID,
-    "Сагдуллаев Юнус": YUNUS_LEGACY_TG_ID,
-    "Sagdullaev Yunus": YUNUS_LEGACY_TG_ID,
     CANONICAL_ASADBEK: ASADBEK_TG_ID,
     "Rajabov Asadbek": ASADBEK_TG_ID,
     "Ражабов Асадбек": ASADBEK_TG_ID,
@@ -269,9 +273,9 @@ SHORT_NAME_ALIASES: dict[str, str] = {
     "to'lqin": CANONICAL_DAURBEK,
     "anvarov daurbek": CANONICAL_DAURBEK,
     "daurbek": CANONICAL_DAURBEK,
-    "sagdullaev": CANONICAL_SHUXRAT,
-    "yunus": CANONICAL_SHUXRAT,
-    "юнус": CANONICAL_SHUXRAT,
+    "sagdullaev": CANONICAL_YUNUS,
+    "yunus": CANONICAL_YUNUS,
+    "юнус": CANONICAL_YUNUS,
     "охун": "Ravshanov Oxunjon",
     "муслим": "Toxirov Muslimbek",
     "muslim": "Toxirov Muslimbek",
@@ -318,7 +322,7 @@ SHORT_NAME_ALIASES: dict[str, str] = {
     "ганиев бекзод": CANONICAL_BEHZOD,
     "зайниддинов диёрбек": CANONICAL_DIYORBEK,
     "зайнитдинов диёрбек": CANONICAL_DIYORBEK,
-    "сагдуллаев юнус": CANONICAL_SHUXRAT,
+    "сагдуллаев юнус": CANONICAL_YUNUS,
 }
 
 ASADBEK_DISPLAY_NAMES: tuple[str, ...] = (
@@ -471,7 +475,7 @@ def canonical_employee_name(name: str) -> str:
     if not raw:
         return raw
     if is_yunus_legacy(raw):
-        return CANONICAL_SHUXRAT
+        return CANONICAL_YUNUS
     if is_sindor_legacy(raw) or is_dilnoza_name(raw):
         return CANONICAL_DILNOZA
     if is_abdullo_legacy(raw) or _alias_key(raw) in DAVRBEK_NAME_KEYS:
@@ -502,14 +506,46 @@ def all_team_tg_ids() -> frozenset[int]:
     return frozenset(TG_EMPLOYEE.keys()) | frozenset(LEGACY_TG_ID_MAP.keys())
 
 
-def operator_display_name(tg_id: int) -> str:
+def is_registered_team_member(telegram_id: int | None) -> bool:
+    if telegram_id is None:
+        return False
+    u = int(telegram_id)
+    if u in TG_EMPLOYEE or u in LEGACY_TG_ID_MAP:
+        return True
+    return canonical_tg_id(u) in TG_EMPLOYEE
+
+
+def is_team_member(
+    telegram_id: int | None,
+    *,
+    extra_admin_ids: frozenset[int] | set[int] | None = None,
+) -> bool:
+    if is_registered_team_member(telegram_id):
+        return True
+    if extra_admin_ids and telegram_id is not None and int(telegram_id) in extra_admin_ids:
+        return True
+    return False
+
+
+def operator_display_name(tg_id: int, full_name: str | None = None) -> str:
     u = int(tg_id)
     if u in TG_EMPLOYEE:
         return TG_EMPLOYEE[u]
     canon = canonical_tg_id(u)
     if canon and canon in TG_EMPLOYEE:
         return TG_EMPLOYEE[canon]
+    if full_name:
+        raw = full_name.strip()
+        if raw:
+            canon_name = canonical_employee_name(raw)
+            if canon_name and canon_name != raw:
+                return canon_name
+            return raw
     return f"ID {tg_id}"
+
+
+def display_name_for_user(tg_id: int, full_name: str | None = None) -> str:
+    return operator_display_name(tg_id, full_name)
 
 
 def resolve_employee_tg_id(name: str) -> int | None:
